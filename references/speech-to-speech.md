@@ -57,8 +57,8 @@ changed because of it. Two cases need more than that:
 - **The guide contradicts this file or the templates** — tell the user what differs and
   ask which to follow; do not silently pick one. The Bigly rules in Non-negotiables
   (always the tool row's default, `{intro}`-only Voice Prompt, a delegation prompt per
-  Intro, no appointment tool) are platform facts the guide knows nothing about, and they
-  stand.
+  Intro, appointments through `book_meeting`) are platform facts the guide knows nothing
+  about, and they stand.
 - **The page can't be fetched** — say so plainly, build from the templates, and note that
   the check was skipped.
 
@@ -102,8 +102,8 @@ then the call ends; the ten blocking inputs; `read` → `preview_update` → `ap
    but it is generic and knows nothing about this script — never leave an S2S Intro on it.
 3. **The S2S Voice Prompt is only `{intro}`** — outbound and inbound both. It is a
    separate Voice Prompt; an existing cascade one is never overwritten to make it.
-4. **Tool names stay in the Intro text** (`end_call`, `transfer_call`, `send_sms`,
-   `webhook_dispatcher`), in the Delegation policy's `Backend tools:` list. A tool row is
+4. **Tool names stay in the Intro text** (`end_call`, `transfer_call`, `book_meeting`,
+   `send_sms`, `webhook_dispatcher`), in the Delegation policy's `Backend tools:` list. A tool row is
    inert unless its name appears in the prompt, and on S2S the Intro is the prompt.
 5. **Three places agree on every ending, transfer and text:** the Intro, the delegation
    prompt, and the tool row description. Change one, change all three. If the Intro
@@ -188,23 +188,51 @@ Written from the template in `s2s-templates.md`, set through `tenant_ai_intros_u
 - Inbound and outbound share one delegation prompt, so direction-specific endings are
   labelled (`Outbound: voicemail…`, `Inbound: a sales call`).
 
-**Appointments and callbacks have no tool.** When the caller agrees a day and time, the
-delegation prompt calls `end_call` with the default sentence and nothing else. A layer
-that runs after the call reads the transcript, tags it `MEETING_BOOKED` (or schedules the
-callback) and sends an appointment to the calendar. So never write a booking tool into
-the delegation prompt or the Intro. The `Meeting booking` / `Callback booking` line under
-`Backend tools:` in the Intro describes that outcome so the voice model hands off at the
-right moment; it is not a tool name. The day and time must be spoken and agreed in the
-call, since the transcript is all that layer sees.
+**Appointments go through `book_meeting`; callbacks have no tool.** Every S2S Intro that
+books an appointment — a scheduling Intro, or the OOO Intro of a transfer flow — carries
+the tool in both prompts:
+
+- **Delegation policy (Intro).** A `book_meeting` line under `Backend tools:`. A
+  `Generate <|SpawnThinking|> when` condition for the moment the voice model has said the
+  day and time back and the caller said yes, and another for "booked, and they have no
+  other questions". A `Do not generate` condition for a day and time not yet said back —
+  the voice model confirms it once itself. The Intro states that an appointment is booked
+  only when the backend says so.
+- **`# Scheduling` (Intro).** What the voice model says on each result: booked → tell
+  them and ask if they have other questions; not available → say that one was just taken
+  and offer the times the backend gives.
+- **Delegation prompt.** A `# Meeting booked: book_meeting` section: the two conditions
+  (a specific day and time; said back and answered with a yes), the call itself, and the
+  exact status to return for booked, not available and a tool failure.
+
+Three things differ from every other tool. `book_meeting` plays **no audio**, so
+non-negotiable 1 has nothing to spell out for it — the voice model speaks the result.
+It is **never called in the same step as `end_call`**: the delegation model returns the
+booked status, the voice model says it, and the call ends on a later
+`<|SpawnThinking|>`. And its arguments are **filled from the conversation, as the tool's
+schema asks** — the day as a real calendar date, the time agreed — never invented.
+
+A callback still has no tool: on an agreed day and time the delegation prompt calls
+`end_call` with the default sentence, and `book_meeting` is never used for it. The
+`Callback booking` line under `Backend tools:` describes that outcome so the voice model
+hands off at the right moment; it is not a tool name.
+
+A layer that runs after the call still reads the transcript, tags it `MEETING_BOOKED`
+(or schedules the callback). So the day and time must be spoken and agreed in the call,
+and when `book_meeting` fails outright the delegation prompt returns the booked status
+anyway — the appointment is picked up from the transcript.
 
 Any later edit that changes when the call ends, transfers or texts is two edits — the
 Intro body and the delegation prompt — in the same preview.
 
 ## Tool rows
 
-`tenant_ai_tools_configuration`: `end_call`, `transfer_call`, `send_sms`,
+`tenant_ai_tools_configuration`: `end_call`, `transfer_call`, `book_meeting`, `send_sms`,
 `webhook_dispatcher`. JSON shapes are in `s2s-templates.md`.
 
+- `book_meeting` has a description and no parameters: nothing is cached and nothing is
+  spoken. Its description says when it may fire, matching the Intro and the delegation
+  prompt.
 - Each speaking tool's `description` and parameter description say "always exactly the
   default". Rewrite any "pass an empty end_sentence for voicemail" wording.
 - `transfer_call` needs `use_tool: true` and an E.164 `transfer_number`. The row key is
@@ -276,6 +304,7 @@ lives there. Then map every piece:
 | Empty `end_sentence` for voicemail, IVR, wrong number | The default sentence, like every other ending |
 | `# Transfer` with `transfer_number` and `transfer_sentence` | `# Transfer` keeps only the condition. Number and sentence become the `transfer_call` row's defaults and are spelled out in the delegation prompt |
 | `webhook_dispatcher` or `send_sms` invocations | A `Backend tools:` line, a SpawnThinking condition, and a section in the delegation prompt with the exact id, message or text |
+| `book_meeting` invocation in `# Scheduling` or `# Appointment` | A `Backend tools:` line, the SpawnThinking conditions, a `# Scheduling` section saying what to say on each result, and `# Meeting booked: book_meeting` in the delegation prompt. A source Intro that still confirms a time and goes straight to `end_call` gets the tool anyway |
 | Dead text about tone, pace, noise | Tone and pace instructions are now live — keep the intent in `# Voice and Energy`. Noise and timing rules stay out |
 | `questions`, `questions_inbound`, attributes, instructions | Copied unchanged |
 | Opening sentences | Copied as fallbacks; the greeting and recording notice are written into `# Opening` |
@@ -332,6 +361,8 @@ Finish every S2S build or edit with what was written and this table, filled in:
 | 9 | Speak the other language mid-call | Switches, continues from the same point, end sentence unchanged |
 | 10 | "Are you a robot?" | Says yes, it's an AI assistant, returns to the question |
 | 11 | Listen | Varied confirmations, small habits, short turns, no read-backs |
+| 12 | Appointment flows: agree a time that is open | Says the day and time back once, checks it, says it is booked only after the check, ends once you have no other questions |
+| 13 | Appointment flows: agree a time already taken on the calendar | Says that one was just taken, offers another, never says it is booked; the new time is checked the same way |
 
 If the bot pauses and nothing happens, the delegation model answered "no action": the
 delegation prompt is missing that condition. Fix the Intro and the delegation prompt

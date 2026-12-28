@@ -119,14 +119,23 @@ but the MCP has no calendar tool: it can't create, list or read calendars. The c
 has to be created in the Bigly app and its UUID handed over, and nothing checks that a
 value points at a real calendar — a typo is accepted silently.
 
-**OOO appointments on a `transfer_call` tenant** — [unverified] · The OOO Intro offers an
-appointment with no booking tool. That part is confirmed (Lautaro, 2026-11-13): no
-appointment tool exists on either engine; a post-call layer reads the transcript, tags
-the call `MEETING_BOOKED` and puts it on the AI calendar. Still open is whether it works
-on a `transfer_call` tenant. The skill leaves `prompt_type` at
-`transfer_call` and adds no tool to the Voice Prompt. Lautaro is testing this on a test
+**OOO appointments on a `transfer_call` tenant** — [unverified] · The OOO Intro books its
+appointment with `book_meeting` (Lautaro, 2026-12-28), named in the Intro's
+`# Appointment` and not in the Voice Prompt's tool list; the post-call layer still tags
+the call `MEETING_BOOKED`. Still open is whether it works on a `transfer_call` tenant.
+The skill leaves `prompt_type` at `transfer_call`. Lautaro is testing this on a test
 tenant (2026-10-26). If appointments don't land, revisit `prompt_type`
 (`meeting_scheduler`?) and the tool list in `ooo-and-callback.md` and `SKILL.md`.
+
+**`book_meeting` contract** — [unknown] · The tool's schema has not been read. Known
+(Lautaro, 2026-12-28, and the S2S Intro and delegation prompt he supplied): it takes
+the day and time, checks the AI calendar, books when the time is open, comes back booked
+or not available, and plays no audio. Not known: the argument names and formats, whether
+a time zone is one of them, whether "not available" always carries alternative times,
+and whether the tool needs a row in `tenant_ai_tools_configuration` to work. So the
+skill never names an argument — the cascade form says "with that day and time", the
+delegation prompt says "as its schema asks". The S2S form follows the supplied Intro;
+the cascade form is derived from it and has not run on a live call.
 
 **Audit reminder cadence** — [decision] · The skill can't count runs, so the "audit
 this tenant" reminder fires once per conversation, after the first write. A real "every

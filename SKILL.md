@@ -144,7 +144,7 @@ already there — including variables sitting empty and Intros you'd otherwise d
 5. Callback Intro — clone step 2, acknowledge the requested callback. Tag
    `SCHEDULED_CALLBACK`.
 6. OOO prompt — transfer flows only. Tag `after_office_hours`. The main inbound
-   flow, ending in an appointment instead of a transfer. Tell the user they must
+   flow, ending in an appointment checked with `book_meeting` instead of a transfer. Tell the user they must
    create and pick the AI meetings calendar themselves (`references/ooo-and-callback.md`).
 7. Config, per the next section.
 8. `tenant_ai_call_context_preview` — assemble the real prompt without dialing, and
@@ -203,7 +203,8 @@ the Callback Rule if they do its job:
 | Transfer Rule | blocks a transfer before every question is answered, and on "put me through" — transfer flows |
 | General Rule | injects the company variables, `{name}` and `{date}` in one block at the end |
 | `{intro}` | appears exactly once |
-| Tools | lists `transfer_call` — transfer flows |
+| Tools | lists `transfer_call` — transfer flows; lists `book_meeting` — scheduling flows |
+| Slot check | invokes `book_meeting` before any appointment is confirmed — scheduling and OOO Intros |
 | OOO and callback Intros | exist, tagged `after_office_hours` and `SCHEDULED_CALLBACK` — transfer flows |
 
 - **Missing** — suggest adding the standard block from `references/global-rules.md`.
@@ -291,17 +292,23 @@ Check every script against these. They are not stylistic.
 - Every question asks for one thing. No option lists, no appended reasons, no two
   questions in one sentence — callers answer the first half and talk over the rest.
   See Writing conventions.
-- **There is no appointment tool, on either engine.** The bot agrees a day and time with
-  the caller and ends the call with `end_call`. After the call, a separate layer reads
-  the transcript, tags the call `MEETING_BOOKED` and puts the appointment on the
-  tenant's AI calendar. Never list, invoke or invent a booking tool — no
-  `meeting_scheduler`, `book_meeting` or `schedule_appointment` in a tool list, an Intro
-  or a delegation prompt. `meeting_scheduler` exists only as a `prompt_type` value, a
-  config setting, never a tool name. Because the transcript is all that layer sees, the
-  day and time must be said out loud and agreed in the conversation.
+- **Every appointment is checked with `book_meeting`, on both engines.** The tool looks
+  up the requested day and time on the tenant's AI calendar during the call and books it
+  when it is open; it comes back booked or not available. The bot says the day and time
+  back, and only on the caller's YES is `book_meeting` invoked — never before, and the
+  bot never says the appointment is booked until the tool says so. Not available: the
+  bot says that time is taken and offers another, then checks the new one the same way.
+  Every scheduling Intro and every OOO Intro carries this; a callback never uses the
+  tool. The post-call layer still runs — it reads the transcript and tags the call
+  `MEETING_BOOKED` — so the day and time must still be said out loud and agreed; the
+  live check is what stops double bookings. `book_meeting` is the only booking tool:
+  never `schedule_appointment` or an invented one, and `meeting_scheduler` is a
+  `prompt_type` value, never a tool name. See Writing conventions, Booking an
+  appointment; on S2S, `references/speech-to-speech.md`.
 - Scheduling scripts must **not** list `transfer_call` at all, and must state
-  explicitly that transfers are not available. `prompt_type` must be
-  `meeting_scheduler`, not `transfer_call` — the enum has to agree with the script.
+  explicitly that transfers are not available. Their tool list is `book_meeting` and
+  `end_call`. `prompt_type` must be `meeting_scheduler`, not `transfer_call` — the enum
+  has to agree with the script.
 - Company variables define at minimum `bot_name`, `what_is_your_goal`, `company_name` —
   and none of the ones the script relies on may be left empty. See
   `references/variables.md`.
@@ -330,7 +337,8 @@ Check every script against these. They are not stylistic.
   every call to it, in working hours too. If one is set, clear it without asking. See
   `references/ooo-and-callback.md`.
 - The OOO Intro qualifies like the main one and offers an appointment, never a
-  callback, and never says the office is closed. It needs an AI meetings calendar the
+  callback, and never says the office is closed. Its `# Appointment` section invokes
+  `book_meeting` before the appointment is confirmed. It needs an AI meetings calendar the
   user creates and picks themselves — the skill can't. `prompt_type` stays
   `transfer_call` (unverified, see `GAPS.md`).
 - A scheduled callback Intro exists, tagged `SCHEDULED_CALLBACK`.
@@ -504,6 +512,30 @@ then invoke the transfer_call tool with transfer_number` produces. And no restat
 timing guard (`Do not transfer before Q1 has been answered`): the Voice Prompt's
 Transfer Rule already owns that.
 
+**Booking an appointment.** `book_meeting` checks the day and time on the calendar and
+books it when it is open. It is invoked in the Intro — `# Scheduling` on a scheduling
+script, `# Appointment` on an OOO Intro — after the bot has said the day and time back
+and the caller has said YES. Unlike `end_call` and `transfer_call` it speaks nothing: the
+bot reads the result and says the next line itself, so the call never ends in the same
+turn as the check.
+
+```text
+Repeat the day and time back and ask: "Does that work for you?"
+
+If NO or EQUIVALENT INTENT, ask again for the day.
+If YES or EQUIVALENT INTENT, invoke the book_meeting tool with that day and time. Do not invoke the end_call tool in the same turn, and never say the appointment is booked before the tool returns.
+
+If book_meeting returns that the appointment is booked, invoke the end_call tool. Parameters:
+-end_sentence:"Perfect, you're all set. One of our specialists will reach out to you then. Have a great rest of your day!"
+If book_meeting returns that the time is not available, it is NOT booked. Say: "That time was just taken." Then offer the times the tool returned, or ask for another day and time if it returned none. Repeat the new day and time back, and on a YES invoke book_meeting again.
+If book_meeting fails or returns an error, try once more. If it fails again, invoke the end_call tool with the same end_sentence as a booked appointment.
+```
+
+The last branch is safe because the post-call layer still picks the appointment up from
+the transcript. What is never safe is the old form — confirm the time and go straight to
+`end_call` — which books a slot nobody checked. The full section is in
+`references/ooo-and-callback.md`.
+
 **Branch keywords in ALL CAPS** — YES, NO, EQUIVALENT INTENT. Makes decision logic
 scannable when reviewing a long script.
 
@@ -519,7 +551,7 @@ question — not an inline `Ask: "..."`.
 # Initial Ask Handling After Opening Sentence
 # Qualification Flow
 # Transfer            (if applicable — transfer_number, transfer_sentence)
-# Scheduling          (if applicable)
+# Scheduling          (if applicable — book_meeting)
 # FAQs                (optional)
 # Rebuttal            (optional)
 ```

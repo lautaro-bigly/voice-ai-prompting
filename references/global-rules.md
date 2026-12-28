@@ -154,8 +154,19 @@ Intros (see Transfer Rule above).
 - `end_call`
 ```
 
-For scheduling scripts, omit `transfer_call` entirely and state in the prompt that
-transfers are not available.
+For scheduling scripts, omit `transfer_call` entirely, state in the prompt that
+transfers are not available, and list `book_meeting`:
+
+```text
+# Available Tools
+- `book_meeting`
+- `end_call`
+```
+
+A transfer flow does not list `book_meeting` here. Its OOO Intro names the tool in
+`# Appointment`, and that is enough: the platform enables a tool whose name appears
+anywhere in the assembled prompt, Intro included. Keeping it out of the shared list
+keeps it away from the main script, which transfers and never books.
 
 ## General Rule
 

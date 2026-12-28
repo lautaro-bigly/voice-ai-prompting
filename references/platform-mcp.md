@@ -15,7 +15,7 @@ Ten tools, all named `tenant_ai_*` and all acting on the active tenant.
 | `tenant_ai_voice_prompt` | The Voice Prompt, opening messages, and **every setting in `defaults.md`** |
 | `tenant_ai_intros` | Intros — including the OOO and callback prompts, and the qualifying questions |
 | `tenant_ai_company_variables` | The `{placeholder}` key/value pairs |
-| `tenant_ai_tools_configuration` | `end_call` and `webhook_dispatcher` overrides |
+| `tenant_ai_tools_configuration` | Tool overrides: `end_call`, `webhook_dispatcher`, `transfer_call`, `send_sms`, `credit_score`, `book_meeting` |
 | `tenant_ai_call_context_preview` | Assemble the final prompt without placing a call — the verification step |
 | `tenant_ai_settings` | Tenant plumbing: SIP, DNC thresholds, campaign triggers, concurrency |
 | `tenant_ai_webhooks` | Webhook definitions |
@@ -158,10 +158,12 @@ This is the platform-level counterpart to the transfer-vs-scheduling split in
 `SKILL.md` — set it to match the script, and on `meeting_scheduler` keep `transfer_call`
 out of the tool list entirely.
 
-`meeting_scheduler` is only this setting. It is not a tool, and no appointment tool
-exists: the bot agrees a day and time and ends the call, and a post-call layer reads the
-transcript, tags the call `MEETING_BOOKED` and sends it to the AI calendar. The same on
-cascade and S2S.
+`meeting_scheduler` is only this setting, not a tool. The appointment tool is
+`book_meeting`: once the caller says yes to a day and time, it checks that time on the
+AI calendar and books it when it is open, and comes back booked or not available. A
+post-call layer still reads the transcript and tags the call `MEETING_BOOKED`. The same
+on cascade and S2S; only who makes the call differs — the LLM on cascade, the delegation
+model on S2S.
 
 ## Configurable tool overrides
 
@@ -187,7 +189,15 @@ The tool also holds rows for `transfer_call` (`transfer_number`,
 `transfer_call_sentence`, their descriptions, and `use_tool`), `send_sms` and
 `credit_score`. S2S Intros rely on them — every tool call there uses the row's default
 (`speech-to-speech.md`). On cascade, `transfer_number` and `transfer_sentence` are
-written in the Intro body. Tenants may also reference other tools from
+written in the Intro body.
+
+`book_meeting` has a row too, with a `description` and no parameters — there is no
+default sentence to configure, because the tool plays no audio. A tenant may have no row
+for it at all. Like every tool it is enabled by its name appearing in the assembled
+prompt: the Voice Prompt's tool list on a scheduling script, the OOO Intro's
+`# Appointment` on a transfer flow, the `Backend tools:` list on S2S.
+
+Tenants may also reference other tools from
 prompt text (`ping_post_meeting`, `ping_post_meeting_book` appear in production
 scheduling prompts), so read the existing prompt before assuming the tool list.
 

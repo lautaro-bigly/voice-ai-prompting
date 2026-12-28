@@ -33,11 +33,16 @@ The OOO Intro never tells the caller the office is closed, never asks them to ca
 and never offers a callback. An appointment is not a callback — the Callback Rule in the
 Voice Prompt is for a caller who is busy, and still applies here on its own terms.
 
-There is no booking tool — not here, not on any script, not on either engine. The bot
-offers the appointment and agrees a day and time; after the call a separate layer reads
-the transcript, tags the call `MEETING_BOOKED` and puts the appointment on the tenant's
-AI calendar. Never add a tool for it. Whether it also works with `prompt_type` left at
-`transfer_call` is the one open point — see `GAPS.md`.
+The appointment is checked with the `book_meeting` tool, here and on every scheduling
+script, on both engines. The bot agrees a day and time, says them back, and on the
+caller's YES invokes `book_meeting`: the tool looks the time up on the tenant's AI
+calendar and books it when it is open. If the time is taken, the bot says so and offers
+another. After the call a separate layer still reads the transcript and tags the call
+`MEETING_BOOKED`; the live check is what stops two callers being promised the same
+slot. The tool is named in `# Appointment` below and nowhere else on a transfer flow —
+the Voice Prompt's tool list does not carry it (`global-rules.md`, Available Tools).
+Whether it also works with `prompt_type` left at `transfer_call` is the one open point —
+see `GAPS.md`.
 
 ### Calendar prerequisite — the user's job
 
@@ -105,12 +110,22 @@ Ask: "What time works best for you that day?"
 
 Repeat the day and time back and ask: "Does that work for you?"
 
-If YES or EQUIVALENT INTENT, invoke the end_call tool. Parameters:
--end_sentence:"Perfect, you're all set. One of our specialists will reach out to you then. Have a great rest of your day!"
 If NO or EQUIVALENT INTENT, ask again for the day.
+If YES or EQUIVALENT INTENT, invoke the book_meeting tool with that day and time. Do not invoke the end_call tool in the same turn, and never say the appointment is booked before the tool returns.
+
+If book_meeting returns that the appointment is booked, invoke the end_call tool. Parameters:
+-end_sentence:"Perfect, you're all set. One of our specialists will reach out to you then. Have a great rest of your day!"
+If book_meeting returns that the time is not available, it is NOT booked. Say: "That time was just taken." Then offer the times the tool returned, or ask for another day and time if it returned none. Repeat the new day and time back, and on a YES invoke book_meeting again.
+If book_meeting fails or returns an error, try once more. If it fails again, invoke the end_call tool with the same end_sentence as a booked appointment.
+
 If the user doesn't want an appointment, invoke the end_call tool. Parameters:
 -end_sentence:"No problem at all. Thanks for calling, and have a great rest of your day!"
 ```
+
+A scheduling script's `# Scheduling` section is this same block, with the hours the
+tenant gave for appointments in place of `[working hours]` — a scheduling script has no
+working hours. The Callback Rule is untouched by any of this: a callback is the bot
+calling back, it is not an appointment, and it never uses `book_meeting`.
 
 ---
 

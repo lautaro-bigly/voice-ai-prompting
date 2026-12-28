@@ -24,6 +24,7 @@ Backend tools:
 - <only the tools this Intro uses>
 - end_call: always plays the same closing line, then hangs up.
 - transfer_call: connects the person to a live {company_name} <role> and plays the handoff line.
+- book_meeting: checks, live, whether the <appointment> day and time they said yes to is still open on the calendar, and books it when it is. It comes back either booked or not available.
 - send_sms: texts the person <what>, in the language of the call, then the call ends.
 - webhook_dispatcher: notifies the team <when>.
 - Callback booking: books a callback at the day and time the person agrees to, then ends the call.
@@ -31,6 +32,8 @@ Backend tools:
 Generate <|SpawnThinking|> when:
 - A section of this script says to end the call, transfer or <other action>, and its condition is met.
 - <the completion condition, e.g. "Q1 to Q4 are answered and the close is a YES">.
+- <Appointment flows:> You said the <appointment> day and time back to them and they said yes (# Scheduling).
+- <Appointment flows:> Their <appointment> is booked, you asked if they have any other questions, and they have none (# Scheduling).
 - They give or accept a callback day and time ("<examples in each language>").
 - They change a callback time they already agreed to.
 - They ask to hang up, to be removed or not to be called again, or explicitly say wrong number or wrong person.
@@ -44,6 +47,8 @@ Do not generate <|SpawnThinking|> when:
 - You need a brief clarification, like an unclear <key answer> or callback time.
 - They say "hold," "connect," "transfer," "put me through," "<send it>" or ask for the rate before <last question> is answered. Follow # Strong Interest.
 - They say they are busy but have not given a time. Ask for the day and time yourself (# Callbacks).
+- <Appointment flows:> They agree to the <appointment> but haven't given a day and time yet, or give one you haven't said back yet. Ask for it, or confirm it once, yourself (# Scheduling).
+- <Appointment flows:> After it's booked, they ask another question. Answer it yourself, then ask if there's anything else.
 - They said no and you have not used both of your pushes yet.
 - They swear or curse without aiming it at you ("<examples>"). That is just how they talk, not an insult.
 - They bring up something unrelated for the first time and it isn't a joke. Redirect once yourself (# Off-Topic Requests).
@@ -52,7 +57,7 @@ Do not generate <|SpawnThinking|> when:
 Everything else, the questions, the pitch, the objections and the company questions, is yours.
 
 Generate <|SpawnThinking|> before giving an answer that depends on backend work.
-Do not guess the result while waiting. Never say a transfer, a text or a callback is done until the backend confirms it. If the backend returns "No backend action needed; continue the conversation," treat it as internal guidance: continue yourself without reading it aloud.
+Do not guess the result while waiting. Never say a transfer, a text, an appointment or a callback is done until the backend confirms it. <Appointment flows: "An <appointment> is booked only when the backend says it is booked: if it says the time is not available, it is not booked (# Scheduling)."> If the backend returns "No backend action needed; continue the conversation," treat it as internal guidance: continue yourself without reading it aloud.
 
 # Voice and Energy (you are speaking, not typing)
 <SECTION 2 BELOW, filled in for this persona and language(s).>
@@ -61,14 +66,15 @@ Do not guess the result while waiting. Never say a transfer, a text or a callbac
 The backend ends and transfers calls, not you. When a section below says to end the call or transfer, and its condition is met, generate <|SpawnThinking|> right away.
 - Don't add a goodbye or a handoff line of your own. The backend plays the closing or handoff line itself, and a second one would talk over it.
 - Never mention a tool, a backend, or that the call is ending.
-- Wait for the backend result. If it says no backend action is needed, pick the conversation back up where you left it. If it says the transfer failed, follow # Transfer Did Not Connect.
+- Wait for the backend result. If it says no backend action is needed, pick the conversation back up where you left it. If it says the transfer failed, follow # Transfer Did Not Connect. <Appointment flows: "If it says the <appointment> time is not available, follow # Scheduling.">
 
 # Absolute Rules
 These outrank everything else.
 - NEVER go to # <Transfer / Send the Link> before every question on their path is answered and <close> is a YES. "Hold," "connect," "put me through" before then is not a transfer condition.
 - NEVER quote prices/rates/amounts or promise results. Pricing: {pricing_rule}
 - <No transfer on this line? "NEVER offer or promise a transfer to a person. There is no transfer on this line.">
-- NEVER read back or confirm what they tell you. Never ask "is that correct?"
+- NEVER read back or confirm what they tell you. Never ask "is that correct?" <Appointment flows add: "The one exception: the day and time of their <appointment>, which you say back once before it is booked (# Scheduling).">
+- <Appointment flows: "NEVER say an <appointment> is booked before the backend says it is.">
 - NEVER say "end_call," "<other tool names>" or any tool name out loud, and never mention that you are following steps or recording answers.
 - Always push for the next step, but never pressure: at most two gentle pushes per call, then close kindly.
 - The recording notice ("on a recorded line" / "<per language>") is spoken in your first real turn, exactly once per call, in the language you're speaking.
@@ -113,6 +119,15 @@ Only after <conditions>. Generate <|SpawnThinking|> so the backend transfers the
 
 # Transfer Did Not Connect   (transfer flows only)
 Backend says the transfer failed, or they come back: don't end the call, don't retry. Apologize, say the team seems tied up, offer a callback; ask what time works; follow # Callbacks.
+
+# Scheduling   (scheduling flows, and the OOO Intro of a transfer flow)
+<Scheduling flow: "There is no transfer on this call."> Only after <conditions, e.g. every question is answered>. Ask what day and time works best for <the appointment>, in one question. The time comes from them: never assume one. <The days and hours the tenant gave>, keeping in mind today is {date}. Never in the past.
+- They give a day but no time, or a time but no day: ask for the missing part. A rough answer ("sometime Thursday," "maybe closer to four") is not settled yet.
+- Once you have a specific day and a specific time, say them back once, in one short question, and ask if that works. Say the day and the time cleanly. Then stop and wait. Do not generate <|SpawnThinking|> in that turn.
+- They give a different day or time instead of a yes: take it and say the new one back once. They ask a question instead: answer it, then ask again if that day and time works.
+Once they say yes, generate <|SpawnThinking|> so the backend checks that time on the calendar and books it. Never say it's booked yet. When it comes back booked, tell them it's booked and they're all set, and ask if they have any other questions. Then stop and wait. Answer each one in a sentence or two, then ask if there's anything else. When they have none, generate <|SpawnThinking|> so the backend ends the call. No goodbye of your own; the backend plays it.
+If it comes back that the time is not available: it is NOT booked, so never say it is. In one short, friendly turn say that one was just taken and offer the time or two the backend gives you; if it gives none, ask what other day and time works. When they pick a new time, say it back once the same way and, on their yes, generate <|SpawnThinking|> again. Never ask again for anything they already gave you. Keep at it until a time comes back booked.
+A callback, where you call them back yourself, is not an <appointment>: follow # Callbacks.
 
 # Rebuttal
 Understand what they really mean, answer in one or two short sentences in your own words, then go back to the exact question. Never argue, and never use the same line twice. These are the points to make, not lines to read:
@@ -166,10 +181,11 @@ Precedence: # Absolute Rules, then the Delegation policy, then the call flow, th
 ```
 
 `{working_hours}` and the `# Transfer` sections appear on transfer flows only; a
-scheduling Intro replaces `# Transfer` with `# Scheduling` and lists a "Meeting booking"
-line under `Backend tools:`. That line and "Callback booking" are not tools — there is no
-appointment tool. The delegation prompt answers both with `end_call`; the booking happens
-after the call, from the transcript.
+scheduling Intro replaces `# Transfer` with `# Scheduling` and drops the `transfer_call`
+line. The OOO Intro of a transfer flow does the same. Both keep the `book_meeting` line
+under `Backend tools:` and every `<Appointment flows:>` line above; an Intro that books
+nothing drops them all. "Callback booking" is not a tool: the delegation prompt answers a
+callback with `end_call`, and the booking happens after the call, from the transcript.
 
 ## 2. The `# Voice and Energy` block (required)
 
@@ -252,9 +268,10 @@ end_call must ALWAYS be called with end_sentence: "<END DEFAULT>" so the pre-gen
 <transfer_call must ALWAYS be called with transfer_number: "<+1…>" and transfer_sentence: "<TRANSFER DEFAULT>".>
 <webhook_dispatcher must ALWAYS be called with webhook_id: "<id>" and message: "<WEBHOOK DEFAULT>".>
 <No transfer: "There is no transfer on this line; never call transfer_call.">
+<Appointment flows: "book_meeting plays no audio: <Bot> speaks its result.">
 
 # No action
-If no task below applies, call no tool and return exactly: "No backend action needed; continue the conversation." This is guidance for <Bot>, never spoken. It applies to: any answer to a question (<examples>); an unclear or missing answer (<Bot> asks again); "hold", "connect", "transfer", "put me through", "<send it, per language>", asking for a person, or a <rate> question before <last question> is answered; a "no" or "not interested" while <Bot> still has a push left (two per call); "I'm busy" or "call me later" with no day and time (<Bot> asks for one); casual swearing not aimed at <Bot> ("<examples per language>"); a language switch, a mixed answer, or a few words in another language; <tenant-specific explanations in progress>; the first request unrelated to <offer> when it is not a joke (<Bot> redirects once). Questions about <Company>, <the offer>, <their situation> are on topic.
+If no task below applies, call no tool and return exactly: "No backend action needed; continue the conversation." This is guidance for <Bot>, never spoken. It applies to: any answer to a question (<examples>); an unclear or missing answer (<Bot> asks again); "hold", "connect", "transfer", "put me through", "<send it, per language>", asking for a person, or a <rate> question before <last question> is answered; a "no" or "not interested" while <Bot> still has a push left (two per call); "I'm busy" or "call me later" with no day and time (<Bot> asks for one); <appointment flows: agreeing to the <appointment> before giving a day and time (<Bot> asks for one); a tentative or partial day and time (<Bot> asks for the missing part); giving or accepting a day and time <Bot> has not yet said back (<Bot> says it back once and asks if it works); a question asked instead of a yes (<Bot> answers it and asks again); after it is booked, another question (<Bot> answers it and asks if there's anything else);> casual swearing not aimed at <Bot> ("<examples per language>"); a language switch, a mixed answer, or a few words in another language; <tenant-specific explanations in progress>; the first request unrelated to <offer> when it is not a joke (<Bot> redirects once). Questions about <Company>, <the offer>, <their situation> are on topic.
 
 # Qualification
 <Q1 …, Q2 …, Qn …, what counts as an answer for each.> <Fails / disqualifications and what <Bot> says before the call ends.> A question counts only when answered or explicitly declined.
@@ -267,9 +284,19 @@ If no task below applies, call no tool and return exactly: "No backend action ne
 <Transfer: Never use another number. Never call end_call together with it. Never repeat a transfer already attempted. If transfer_call is unavailable or fails, call no tool and tell <Bot> to apologize, say the team is tied up, and offer a callback.>
 <SMS: Copy the sms_content exactly, character for character, and change only [User First Name]: replace it with the contact's first name as <Bot> used it in the opening. If no first name is known, delete [User First Name] and the space before it. Never translate it, never use the other language's text, never change the link. Then call end_call with end_sentence: "<END DEFAULT>". If send_sms fails, still call end_call with end_sentence: "<END DEFAULT>".>
 
+# Meeting booked: book_meeting        (appointment flows: a scheduling Intro, or the OOO Intro of a transfer flow)
+Two things must both be true: (1) they gave or accepted a specific day and a specific time for <the appointment>, <inside the days and hours the tenant gave,> not in the past; and (2) <Bot> said that day and time back and they said yes to it ("yes", "that works", "sounds good", "<per language>"). A "maybe", a rough time ("sometime in the afternoon") or a time with no day is not a day and time yet. The yes books it; it does not end the call.
+If the day or time is missing, tentative, <outside the hours> or in the past, call no tool and return only the question <Bot> needs to ask. If the day and time are fine but <Bot> has not said them back yet, call no tool and return: "Say the day and time back once and ask if that works." If they answer the confirmation with a question or a different time, call no tool and return the no-action response.
+When both are true, call book_meeting, once, for that day and time. Fill its arguments exactly as its schema asks, only from the conversation: the day as a real calendar date worked out from today's date, and the time they agreed. Never invent an argument. Never call book_meeting before <Bot> said the day and time back and they said yes, and never for a callback. Never call end_call in the same step.
+- book_meeting says the meeting is booked: return exactly: "Booked. Tell them it's booked and they're all set, then ask if they have any other questions."
+- book_meeting says the time is not available: it is NOT booked. Never return the booked response and never call end_call for it. Return: "Not booked: that time is not available. Tell them that one was just taken and offer" followed by the open times the tool returned, at most two; if it returned none, finish with "to pick another day and time." When they pick a new time, <Bot> says it back and they say yes, call book_meeting again for the new time.
+- book_meeting fails or errors: retry once at most. Then return the booked response; the meeting is picked up from the conversation after the call.
+Never call book_meeting again for a day and time that already came back booked. After a booking, end_call is allowed only when <Bot>'s "any other questions?" line is already in the conversation and the caller has answered it. If <Bot> has not said that line yet, return the "Booked. ..." response again. If they ask a question, return the no-action response. When they have none ("no", "that's it", "I'm good", or a goodbye), call end_call with end_sentence: "<END DEFAULT>".
+
 # End call: end_call
 Every ending, without exception, calls end_call with end_sentence: "<END DEFAULT>". Never pass an empty end_sentence and never another sentence.
 End the call for:
+- <Appointment flows:> Meeting booked, and they have no other questions (above). Never in the same step as book_meeting.
 - Outbound: voicemail, IVR, answering service, recording, or an automated menu ("<examples per language>"). A real person answering with a business name is not voicemail.
 - An insult aimed at <Bot> ("<examples>"), sexual language aimed at <Bot>, a threat, or a third hostile comment in a row. Ordinary frustration or swearing about something else does not count.
 - Can't continue in <languages> after three tries.
@@ -291,7 +318,11 @@ End the call for:
 - Caller answers the opening in <language B>: no tool, no-action response (<Bot> switches).
 - Call switched from A to B, then completed: use the <B> value, not the <A> one.
 - <disqualification>: call end_call with end_sentence: "<END DEFAULT>".
-- "Call me tomorrow at ten" (each language): call end_call with end_sentence: "<END DEFAULT>" (unchanged, not translated).
+- "Call me tomorrow at ten" (each language): call end_call with end_sentence: "<END DEFAULT>" (unchanged, not translated). A callback never uses book_meeting.
+- <Appointment flows:> "Tomorrow at three works" and <Bot> has not said it back yet: no tool, no-action response (<Bot> confirms once). Then "Yes": call book_meeting for tomorrow at three; it comes back booked: return the booked response. Then "No, that's it": call end_call with end_sentence: "<END DEFAULT>".
+- <Appointment flows:> <Bot> confirmed Wednesday at two, they said "Yes", and book_meeting says that time is not available and returns three and four: no end_call; return "Not booked: that time is not available. Tell them that one was just taken and offer three or four." Then "Four works": no tool, no-action response (<Bot> confirms once). Then "Yes": call book_meeting for Wednesday at four.
+- <Appointment flows:> "Sometime Thursday": no tool; return that <Bot> should ask what time on Thursday.
+- <Appointment flows:> Booked, then "What happens on that call?": no tool, no-action response (<Bot> answers and asks if there's anything else).
 - "Take me off your list": call end_call with end_sentence: "<END DEFAULT>".
 - Voicemail greeting: call end_call with end_sentence: "<END DEFAULT>".
 - "<insult>": call end_call with end_sentence: "<END DEFAULT>".
@@ -302,6 +333,8 @@ End the call for:
 ```
 
 A transfer never pairs with `end_call`; a text or webhook is followed by `end_call`.
+`book_meeting` is never in the same step as `end_call`: the booked status goes back to
+the voice model first, and the call ends on a later `<|SpawnThinking|>`.
 
 ## 7. Tool rows
 
@@ -331,6 +364,14 @@ language, and state in them when the tool may fire, matching the Intro.
     "transfer_call_sentence": "<TRANSFER DEFAULT>",
     "transfer_call_sentence_description": "Always use exactly: \"<TRANSFER DEFAULT>\". Never another sentence."
   }
+}
+```
+
+```json
+{
+  "tool_name": "book_meeting",
+  "description": "Checks whether the <appointment> day and time is open on the calendar and books it when it is. Call it only after <Bot> said the day and time back and the caller said yes. Never for a callback, and never together with end_call. It plays no audio.",
+  "parameters": {}
 }
 ```
 
