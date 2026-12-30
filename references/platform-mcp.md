@@ -8,7 +8,7 @@ two failures look alike and mean different things.
 
 ## Tool surface
 
-Ten tools, all named `tenant_ai_*` and all acting on the active tenant.
+Twelve tools, all named `tenant_ai_*` and all acting on the active tenant.
 
 | Tool | Use it for |
 | --- | --- |
@@ -22,6 +22,8 @@ Ten tools, all named `tenant_ai_*` and all acting on the active tenant.
 | `tenant_ai_sms_agents` | SMS agents |
 | `tenant_ai_followup` | Followup sequence |
 | `tenant_ai_first_day_followup` | First-day followup rows and their linked intro |
+| `tenant_ai_memories` | Read memories of earlier calls, and preview one for a contact (`memory.md`) |
+| `tenant_ai_memories_update` | Create, change or delete a memory (`memory.md`) |
 
 `tenant_ai_settings` is **not** where prompt config lives — it holds tenant-wide
 plumbing. Everything in `references/defaults.md` is on `tenant_ai_voice_prompt`.
@@ -43,6 +45,7 @@ read  →  preview_update  →  apply_update + confirmation
 | `tenant_ai_company_variables` | `APPLY_TENANT_AI_COMPANY_VARIABLES_UPDATE` |
 | `tenant_ai_settings` | `APPLY_TENANT_AI_SETTINGS_UPDATE` |
 | `tenant_ai_tools_configuration` | `APPLY_TENANT_AI_TOOLS_CONFIGURATION_UPDATE` |
+| `tenant_ai_memories_update` | `APPLY_TENANT_AI_MEMORIES_UPDATE` |
 
 Always run `preview_update` and show the diff before applying. This is a live tenant —
 an `apply_update` changes the prompt on calls that are placed minutes later. On
@@ -81,6 +84,13 @@ are written differently. The delegation prompt of an S2S Intro is
 `speech_to_speech_settings.reasoning_instructions`; send only the keys being changed.
 `tenant_ai_call_context_preview` shows the engine a call would run on under
 `pipeline_config.engine`. See `speech-to-speech.md`.
+
+## Memory is per Intro
+
+An Intro can pick one memory with `ai_memory_id`; null, the default, means none. The
+memory's text is added to the end of the prompt on phone calls and tells the bot about
+earlier calls and meetings with the contact. It is its own object with its own two
+tools, not Intro text. See `memory.md`.
 
 ## Intros carry the tag that selects them
 

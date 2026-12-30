@@ -621,6 +621,7 @@ which is typically just an identity check (`"Can I please speak to {name}?"`).
 | `references/global-rules.md` | Verbatim Voice Prompt rule blocks to copy |
 | `references/variables.md` | The standard `{}` variable set, and which layer injects each |
 | `references/ooo-and-callback.md` | Out of Office prompt and scheduled callback prompt templates |
+| `references/memory.md` | Memory of earlier calls: setting one up over MCP, its settings, variables and default texts |
 | `references/examples/` | Real production scripts, indexed in its README |
 
 Examples are real and in production, but predate parts of this guide — they may
